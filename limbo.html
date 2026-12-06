@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Limbo Fairness Verification | GanPlay Provably Fair</title>
-  <meta name="description" content="GanPlay Limbo Provably Fair player self-service verification. Enter Server Seed / Client Seed / Nonce / House Edge to verify the crash point of the round.">
+  <meta name="description" content="GanPlay Limbo Provably Fair player self-service verification. Enter Server Seed / Client Seed / Nonce / RTP to verify the crash point of the round.">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
@@ -75,18 +75,19 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="house-edge">House Edge (%)</label>
+            <label class="form-label" for="rtp">RTP (%)</label>
             <input
               class="form-input"
               type="number"
-              id="house-edge"
-              name="house-edge"
-              placeholder="House edge % (= 100 - effective RTP)"
+              id="rtp"
+              name="rtp"
+              placeholder="Enter the RTP shown in the round details"
               step="0.01"
-              min="0"
-              value="1"
+              min="0.01"
+              max="99.99"
+              value="99"
             >
-            <span class="form-error" id="house-edge-error" hidden>House Edge is required</span>
+            <span class="form-error" id="rtp-error" hidden>RTP is required</span>
           </div>
 
           <button class="verify-button" type="submit">Verify / Calculate</button>
@@ -110,13 +111,13 @@
       const serverSeedInput = document.getElementById("server-seed");
       const clientSeedInput = document.getElementById("client-seed");
       const nonceInput = document.getElementById("nonce");
-      const houseEdgeInput = document.getElementById("house-edge");
+      const rtpInput = document.getElementById("rtp");
       const resultEl = document.getElementById("limbo-result");
       const resultCardEl = document.getElementById("result-card");
       const serverSeedErrorEl = document.getElementById("server-seed-error");
       const clientSeedErrorEl = document.getElementById("client-seed-error");
       const nonceErrorEl = document.getElementById("nonce-error");
-      const houseEdgeErrorEl = document.getElementById("house-edge-error");
+      const rtpErrorEl = document.getElementById("rtp-error");
       const formEl = document.querySelector(".verify-form");
 
       // 每次觸發計算給予遞增 token，僅套用最新一次計算結果，
@@ -133,27 +134,27 @@
         resultEl.textContent = "--";
       };
 
-      const validateRequired = (serverSeed, clientSeed, nonceRaw, houseEdgeRaw) => {
+      const validateRequired = (serverSeed, clientSeed, nonceRaw, rtpRaw) => {
         const serverSeedMissing = serverSeed === "";
         const clientSeedMissing = clientSeed === "";
         const nonceMissing = nonceRaw === "";
-        const houseEdgeMissing = houseEdgeRaw === "";
+        const rtpMissing = rtpRaw === "";
 
         serverSeedErrorEl.hidden = !serverSeedMissing;
         clientSeedErrorEl.hidden = !clientSeedMissing;
         nonceErrorEl.hidden = !nonceMissing;
-        houseEdgeErrorEl.hidden = !houseEdgeMissing;
+        rtpErrorEl.hidden = !rtpMissing;
 
         serverSeedInput.classList.toggle("is-invalid", serverSeedMissing);
         clientSeedInput.classList.toggle("is-invalid", clientSeedMissing);
         nonceInput.classList.toggle("is-invalid", nonceMissing);
-        houseEdgeInput.classList.toggle("is-invalid", houseEdgeMissing);
+        rtpInput.classList.toggle("is-invalid", rtpMissing);
 
         return (
           !serverSeedMissing &&
           !clientSeedMissing &&
           !nonceMissing &&
-          !houseEdgeMissing
+          !rtpMissing
         );
       };
 
@@ -161,19 +162,19 @@
         const serverSeed = serverSeedInput.value;
         const clientSeed = clientSeedInput.value;
         const nonceRaw = nonceInput.value;
-        const houseEdgeRaw = houseEdgeInput.value;
+        const rtpRaw = rtpInput.value;
 
         // 空值必填驗證：任一欄位為空字串即擋下（不觸發 HMAC 計算），
-        // 以字串層面判空，數值 0（nonce / house edge）為合法值不擋，
+        // 以字串層面判空，數值 0（nonce）為合法值不擋，
         // 確保結果區塊不殘留舊值。
-        if (!validateRequired(serverSeed, clientSeed, nonceRaw, houseEdgeRaw)) {
+        if (!validateRequired(serverSeed, clientSeed, nonceRaw, rtpRaw)) {
           hideResult();
           return;
         }
 
         const token = ++latestToken;
         const nonce = parseIntField(nonceRaw, 0);
-        const houseEdge = Number(houseEdgeRaw);
+        const houseEdge = GanLimbo.houseEdgeFromRtp(rtpRaw);
 
         const display = await GanLimbo.computeLimboResult(
           serverSeed,
