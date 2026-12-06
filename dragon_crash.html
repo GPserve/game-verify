@@ -64,16 +64,16 @@
             <label class="form-label" for="rtp">RTP (%)</label>
             <input
               class="form-input"
-              type="number"
+              type="text"
+              inputmode="decimal"
               id="rtp"
               name="rtp"
-              placeholder="Enter the RTP shown in the round details"
-              step="0.01"
-              min="0.01"
-              max="99.99"
+              placeholder="e.g. 99 or 99.00%"
+              autocomplete="off"
+              spellcheck="false"
               value="99"
             >
-            <span class="form-error" id="rtp-error" hidden>RTP is required</span>
+            <span class="form-error" id="rtp-error" hidden>Enter an RTP between 0 and 100</span>
           </div>
 
           <button class="verify-button" type="submit">Verify / Calculate</button>
@@ -118,7 +118,7 @@
       const validateRequired = (serverSeed, clientSeed, rtpRaw) => {
         const serverSeedMissing = serverSeed === "";
         const clientSeedMissing = clientSeed === "";
-        const rtpMissing = rtpRaw === "";
+        const rtpMissing = !(Number(rtpRaw) > 0 && Number(rtpRaw) < 100);
 
         serverSeedErrorEl.hidden = !serverSeedMissing;
         clientSeedErrorEl.hidden = !clientSeedMissing;
@@ -138,7 +138,7 @@
       const recompute = async () => {
         const serverSeed = serverSeedInput.value;
         const clientSeed = clientSeedInput.value;
-        const rtpRaw = rtpInput.value;
+        const rtpRaw = rtpInput.value.replace(/[%\s]/g, "");
 
         // 空值必填驗證：任一欄位為空字串即擋下（不觸發 HMAC 計算），
         // 確保結果區塊不殘留舊值。
