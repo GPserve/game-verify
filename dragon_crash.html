@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dragon Crash Fairness Verification | GanPlay Provably Fair</title>
-  <meta name="description" content="GanPlay Dragon Crash Provably Fair player self-service verification. Enter Server Seed / Client Seed / RTP to verify the crash point of the round.">
+  <meta name="description" content="GanPlay Dragon Crash Provably Fair player self-service verification. Enter Server Seed / RTP to verify the crash point of the round.">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
@@ -46,21 +46,6 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="client-seed">Client Seed</label>
-            <input
-              class="form-input"
-              type="text"
-              id="client-seed"
-              name="client-seed"
-              placeholder="Enter the Client Seed from the round details"
-              autocomplete="off"
-              spellcheck="false"
-            >
-            <span class="form-error" id="client-seed-error" hidden>Client Seed is required</span>
-          </div>
-
-
-          <div class="form-group">
             <label class="form-label" for="rtp">RTP (%)</label>
             <input
               class="form-input"
@@ -95,12 +80,10 @@
   <script>
     (() => {
       const serverSeedInput = document.getElementById("server-seed");
-      const clientSeedInput = document.getElementById("client-seed");
       const rtpInput = document.getElementById("rtp");
       const resultEl = document.getElementById("crash-result");
       const resultCardEl = document.getElementById("result-card");
       const serverSeedErrorEl = document.getElementById("server-seed-error");
-      const clientSeedErrorEl = document.getElementById("client-seed-error");
       const rtpErrorEl = document.getElementById("rtp-error");
       const formEl = document.querySelector(".verify-form");
 
@@ -108,6 +91,8 @@
       // 避免快速連續送出時較舊的非同步計算覆蓋較新的結果。
       let latestToken = 0;
       const MAX_MULTIPLIER = 1000;
+      // 飛龍衝天的公開鹽是固定值，與後端 DRAGON_CRASH_SALT 相同，當作 client seed。
+      const DRAGON_CRASH_SALT = "81d46dde900c750327ab093ccf5464f520f0eca090f1c55832cec9ca4dd24624";
 
 
       const hideResult = () => {
@@ -115,34 +100,26 @@
         resultEl.textContent = "--";
       };
 
-      const validateRequired = (serverSeed, clientSeed, rtpRaw) => {
+      const validateRequired = (serverSeed, rtpRaw) => {
         const serverSeedMissing = serverSeed === "";
-        const clientSeedMissing = clientSeed === "";
         const rtpMissing = !(Number(rtpRaw) > 0 && Number(rtpRaw) < 100);
 
         serverSeedErrorEl.hidden = !serverSeedMissing;
-        clientSeedErrorEl.hidden = !clientSeedMissing;
         rtpErrorEl.hidden = !rtpMissing;
 
         serverSeedInput.classList.toggle("is-invalid", serverSeedMissing);
-        clientSeedInput.classList.toggle("is-invalid", clientSeedMissing);
         rtpInput.classList.toggle("is-invalid", rtpMissing);
 
-        return (
-          !serverSeedMissing &&
-          !clientSeedMissing &&
-          !rtpMissing
-        );
+        return !serverSeedMissing && !rtpMissing;
       };
 
       const recompute = async () => {
         const serverSeed = serverSeedInput.value;
-        const clientSeed = clientSeedInput.value;
         const rtpRaw = rtpInput.value.replace(/[%\s]/g, "");
 
         // 空值必填驗證：任一欄位為空字串即擋下（不觸發 HMAC 計算），
         // 確保結果區塊不殘留舊值。
-        if (!validateRequired(serverSeed, clientSeed, rtpRaw)) {
+        if (!validateRequired(serverSeed, rtpRaw)) {
           hideResult();
           return;
         }
@@ -153,7 +130,7 @@
         // 每局固定 nonce = 0；爆點上限 1000.00×。
         const limbo = await GanLimbo.computeLimboResult(
           serverSeed,
-          clientSeed,
+          DRAGON_CRASH_SALT,
           0,
           houseEdge,
         );
